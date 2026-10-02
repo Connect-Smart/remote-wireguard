@@ -90,7 +90,7 @@ else
     CURL_OPTS=""
 fi
 
-HEARTBEAT_INTERVAL=20
+HEARTBEAT_INTERVAL=10
 
 report_result() {
     local command_id="${1}"
@@ -408,14 +408,15 @@ verify_update_applied() {
     return 0
 }
 
-# Deze acties raken Core (rechtstreeks of via een herstart) en verdienen dus
-# zowel een schijfruimte-check vooraf als een connectiviteitscheck achteraf.
-# create_backup heeft alleen de schijfruimte-check nodig (geen Core-restart).
+# needs_disk_check: elke update en backup krijgt een schijfruimte-check vooraf.
+# needs_core_restart_wait: alleen acties die HA Core zelf herstarten verdienen een
+# wait_for_core_running + connectiviteitscheck achteraf. update_addon en update_entity
+# herstarten Core niet — daarvoor is verify_update_applied voldoende.
 needs_disk_check() {
     [[ "${1}" == update_* || "${1}" == "create_backup" ]]
 }
-needs_connectivity_check() {
-    [[ "${1}" == update_* || "${1}" == "resolve_suggestion" ]]
+needs_core_restart_wait() {
+    [[ "${1}" == update_core || "${1}" == update_os || "${1}" == update_supervisor || "${1}" == "resolve_suggestion" ]]
 }
 
 # Update dit add-on zichzelf (update_addon op de eigen slug), dan wordt de container
@@ -475,7 +476,7 @@ for _ in 1 2 3 4 5; do
 
     # 2) Snapshot van niet-beschikbare devices/entiteiten vóór de actie
     BEFORE_UNAVAILABLE=""
-    if needs_connectivity_check "${ACTION}"; then
+    if needs_core_restart_wait "${ACTION}"; then
         BEFORE_UNAVAILABLE=$(fetch_unavailable_entities)
     fi
 
@@ -489,8 +490,9 @@ for _ in 1 2 3 4 5; do
     fi
 
     # 4) Connectiviteit herchecken (wacht tot Core weer up is, vergelijk dan)
+    # Alleen voor acties die Core zelf herstarten — add-on updates doen dat niet.
     EXEC_DATA="null"
-    if needs_connectivity_check "${ACTION}"; then
+    if needs_core_restart_wait "${ACTION}"; then
         if ! wait_for_core_running "${COMMAND_ID}" 300; then
             bashio::log.warning "HA Commands: Core kwam niet binnen 5 minuten terug na commando ${COMMAND_ID}"
         fi
