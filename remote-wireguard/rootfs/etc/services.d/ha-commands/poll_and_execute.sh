@@ -531,6 +531,13 @@ for _ in 1 2 3 4 5; do
         report_result "${COMMAND_ID}" "restart_required" "Herstart (${S_CONTEXT}) nodig om door te gaan.${EXEC_MESSAGE}" "${RESTART_DATA}"
     elif [[ "${EXEC_SUCCESS}" == "true" ]]; then
         report_result "${COMMAND_ID}" "done" "${EXEC_MESSAGE}" "${EXEC_DATA}"
+        # Na een succesvolle update direct een verse status naar de portal sturen,
+        # zodat de updatelijst in de portal meteen klopt i.p.v. te wachten op de
+        # volgende geplande ha-status poll. 5s pauze zodat Supervisor zijn info
+        # heeft bijgewerkt voordat we die ophalen.
+        if [[ "${ACTION}" == update_* || "${ACTION}" == "update_entity" || "${ACTION}" == "resolve_suggestion" ]]; then
+            (sleep 5 && /etc/services.d/ha-status/check_ha_status_api.sh) &
+        fi
     else
         report_result "${COMMAND_ID}" "error" "${EXEC_MESSAGE}" "${EXEC_DATA}"
     fi
