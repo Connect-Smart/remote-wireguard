@@ -313,6 +313,21 @@ execute_entity_update() {
     return 1
 }
 
+# Zoekt de update-entiteit van dit add-on in Home Assistant Core. Home Assistant
+# zet als entity_picture "/api/hassio/addons/<slug>/icon"; daarop matchen is het
+# betrouwbaarst. Valt terug op de entity_id die Core uit de add-on-naam afleidt
+# (bv. "Connect-Smart WG Client" -> update.connect_smart_wg_client_update).
+find_self_update_entity() {
+    local addon_name states
+    addon_name=$(echo "${SELF_ADDON_INFO}" | jq -r '.data.name // empty')
+    states=$(curl -s -H "Authorization: Bearer ${SUPERVISOR_TOKEN}" "${SUPERVISOR_API}/core/api/states" 2>/dev/null)
+    echo "${states}" | jq -r --arg slug "${ADDON_SLUG}" --arg name "${addon_name}" '
+        [.[]? | select(.entity_id | startswith("update."))] as $updates
+        | ([$updates[] | select((.attributes.entity_picture // "") | contains("/addons/" + $slug + "/"))][0].entity_id)
+          // ([$updates[] | select(.entity_id == ("update." + ($name | ascii_downcase | gsub("[^a-z0-9]+"; "_") | gsub("^_+|_+$"; "")) + "_update"))][0].entity_id)
+          // empty' 2>/dev/null
+}
+
 # Voer één commando uit via de Supervisor API. Retourneert 0 bij succes.
 # Zet EXEC_MESSAGE met een omschrijving. Draait de aanroep op de achtergrond en
 # stuurt onderweg heartbeats, zodat een langdurige actie (bv. een update) niet
@@ -341,8 +356,23 @@ execute_command() {
                 return 1
             fi
             if [[ -n "${ADDON_SLUG}" && "${slug}" == "${ADDON_SLUG}" ]]; then
-                bashio::log.info "HA Commands: dit is een update van dit add-on zelf — marker wegschrijven, deze container wordt vervangen"
+                # Supervisor weigert een update die een add-on via de Supervisor API op
+                # zichzelf aanvraagt ("can't update itself!"). Home Assistant Core mag dat
+                # wel: laat Core de update uitvoeren via de update-entiteit van dit add-on.
+                local self_entity
+                self_entity=$(find_self_update_entity)
+                if [[ -z "${self_entity}" ]]; then
+                    EXEC_MESSAGE="Kan dit add-on niet zichzelf laten bijwerken: geen update-entiteit voor ${ADDON_SLUG} gevonden in Home Assistant — werk het add-on handmatig bij"
+                    return 1
+                fi
+                bashio::log.info "HA Commands: dit is een update van dit add-on zelf — via Core (${self_entity}), marker wegschrijven, deze container wordt vervangen"
                 jq -n --arg id "${command_id}" '{command_id: $id}' > "${SELF_UPDATE_MARKER}"
+                execute_entity_update "${command_id}" "${self_entity}"
+                local rc=$?
+                # Nog in leven: de update is niet (of nog niet) uitgevoerd, dus de marker
+                # is niet nodig — dit commando krijgt hier gewoon een normaal resultaat.
+                rm -f "${SELF_UPDATE_MARKER}"
+                return ${rc}
             fi
             endpoint="${SUPERVISOR_API}/addons/${slug}/update"
             ;;

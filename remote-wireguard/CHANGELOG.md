@@ -1,3 +1,7 @@
+## 1.6.3
+
+- `ha-commands`: een `update_addon`-commando voor dit add-on zelf mislukte altijd met "App ... can't update itself!" — Supervisor weigert een update die een add-on via de Supervisor API op zichzelf aanvraagt. De update loopt nu via Home Assistant Core (`update.install` op de update-entiteit van dit add-on, gevonden via `entity_picture` `/api/hassio/addons/<slug>/icon`, met de naam-gebaseerde entity_id als terugval); Core mag dat wel. De bestaande `/data`-marker zorgt er nog steeds voor dat de nieuwe container het commando als voltooid meldt.
+
 ## 1.6.2
 
 - `ha-status`: laat Home Assistant (Supervisor) elk uur zelf naar updates zoeken via `POST /refresh_updates` — hetzelfde als "Controleren op updates" in de HA-interface. Supervisor doet dat zelf maar eens in de paar uur, waardoor een nieuwe versie (bv. van dit add-on) soms pas uren later in de portal verscheen; nu is dat binnen een uur.
