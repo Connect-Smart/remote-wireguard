@@ -334,6 +334,7 @@ execute_command() {
         update_core)       endpoint="${SUPERVISOR_API}/core/update" ;;
         update_os)         endpoint="${SUPERVISOR_API}/os/update" ;;
         update_supervisor) endpoint="${SUPERVISOR_API}/supervisor/update" ;;
+        refresh_updates)   endpoint="${SUPERVISOR_API}/refresh_updates" ;;
         update_addon)
             if [[ -z "${slug}" ]]; then
                 EXEC_MESSAGE="Geen add-on slug meegegeven"
@@ -406,6 +407,10 @@ execute_command() {
             verify_update_applied "${action}" "${slug}"
             return $?
         fi
+        if [[ "${action}" == "refresh_updates" ]]; then
+            EXEC_MESSAGE="Home Assistant heeft naar updates gezocht — de updatelijst in de portal wordt zo ververst"
+            return 0
+        fi
         EXEC_MESSAGE="${action} succesvol uitgevoerd"
         return 0
     fi
@@ -427,7 +432,11 @@ verify_update_applied() {
         update_supervisor) info_endpoint="${SUPERVISOR_API}/supervisor/info" ;;
         update_addon)      info_endpoint="${SUPERVISOR_API}/addons/${slug}/info" ;;
         *)
-            EXEC_MESSAGE="${action} succesvol uitgevoerd"
+            if [[ "${action}" == "refresh_updates" ]]; then
+            EXEC_MESSAGE="Home Assistant heeft naar updates gezocht — de updatelijst in de portal wordt zo ververst"
+            return 0
+        fi
+        EXEC_MESSAGE="${action} succesvol uitgevoerd"
             return 0
             ;;
     esac
@@ -594,7 +603,7 @@ for _ in 1 2 3 4 5; do
         # zodat de updatelijst in de portal meteen klopt i.p.v. te wachten op de
         # volgende geplande ha-status poll. 5s pauze zodat Supervisor zijn info
         # heeft bijgewerkt voordat we die ophalen.
-        if [[ "${ACTION}" == update_* || "${ACTION}" == "update_entity" || "${ACTION}" == "resolve_suggestion" ]]; then
+        if [[ "${ACTION}" == update_* || "${ACTION}" == "update_entity" || "${ACTION}" == "resolve_suggestion" || "${ACTION}" == "refresh_updates" ]]; then
             (sleep 5 && /etc/services.d/ha-status/check_ha_status_api.sh) &
         fi
     else

@@ -12,8 +12,33 @@ sleep 60
 # Kies het juiste script: gebruik API versie als ha command niet beschikbaar is
 SCRIPT="/etc/services.d/ha-status/check_ha_status_api.sh"
 
+# Laat Home Assistant (Supervisor) elk uur zelf naar updates zoeken — hetzelfde als
+# "Controleren op updates" in de UI. Supervisor doet dat zelf maar eens in de paar
+# uur; zo staat een nieuwe versie (bv. van dit add-on) binnen een uur in de portal.
+# Bewust niet elke 5 minuten: dat belast GitHub/de HA-servers onnodig.
+REFRESH_INTERVAL=3600
+LAST_REFRESH=0
+
+refresh_updates() {
+    local response result
+    response=$(curl -s --max-time 120 -X POST \
+        -H "Authorization: Bearer ${SUPERVISOR_TOKEN}" \
+        "http://supervisor/refresh_updates" 2>/dev/null)
+    result=$(echo "${response}" | jq -r '.result // empty' 2>/dev/null)
+    if [[ "${result}" == "ok" ]]; then
+        bashio::log.debug "HA Status: Supervisor heeft naar updates gezocht"
+    else
+        bashio::log.warning "HA Status: zoeken naar updates mislukt: $(echo "${response}" | jq -r '.message // "geen reactie"' 2>/dev/null)"
+    fi
+}
+
 # Run check elke 5 minuten (300 seconden)
 while true; do
+    NOW=$(date +%s)
+    if (( NOW - LAST_REFRESH >= REFRESH_INTERVAL )); then
+        refresh_updates
+        LAST_REFRESH=${NOW}
+    fi
     ${SCRIPT}
     sleep 300
 done

@@ -1,3 +1,8 @@
+## 1.6.2
+
+- `ha-status`: laat Home Assistant (Supervisor) elk uur zelf naar updates zoeken via `POST /refresh_updates` — hetzelfde als "Controleren op updates" in de HA-interface. Supervisor doet dat zelf maar eens in de paar uur, waardoor een nieuwe versie (bv. van dit add-on) soms pas uren later in de portal verscheen; nu is dat binnen een uur.
+- `ha-commands`: nieuw commando `refresh_updates` (knop "Controleren op updates" in de HA Status-modal van de portal). Voert dezelfde aanroep direct uit en stuurt daarna meteen een verse status naar de portal, zodat nieuw gevonden updates direct zichtbaar zijn.
+
 ## 1.6.1
 
 - `ha-commands`: is er bij een update-commando (Core, OS, Supervisor, add-on, overige) minder vrije schijfruimte dan `advanced.min_disk_free_gb` (standaard 2GB), dan wordt de update niet meer meteen geweigerd. Het add-on verwijdert eerst lokale `remote-portal-backup`-backups (die staan ook in de portal/Drive), de oudste eerst, totdat er weer genoeg ruimte is. Andere backups (pre-update-backups van Home Assistant, handmatige backups, backups van andere tools) worden nooit verwijderd. Na elke verwijdering wordt de vrije ruimte opnieuw gemeten, dus er wordt niet meer verwijderd dan nodig. Welke backups zijn verwijderd staat in het resultaat in de portal. Levert opruimen niet genoeg ruimte op, dan wordt de update alsnog geweigerd.
